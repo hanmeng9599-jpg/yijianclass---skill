@@ -1,0 +1,129 @@
+<!doctype html>
+<!-- 骨架模板：从 courseware/bloodgas-teardown.html 提炼。{{PLACEHOLDER}} 需替换。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>{{仪器名}} · {{型号}} 真实结构 3D 拆解</title>
+<!-- 本地 three.js，禁止 CDN -->
+<script src="../vendor/three.min.js"></script>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1e2537;--mut:#67718a;--line:#e0e5f0;--acc:#4338ca;--acc2:#0369a1;--warn:#fff8eb;--ok:#eef6ff;--amber:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,"Microsoft YaHei",Segoe UI,sans-serif}
+.wrap{max-width:1580px;margin:0 auto;padding:18px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}
+.redline{background:var(--warn);border-left:4px solid var(--amber);padding:10px 12px;border-radius:6px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(370px,.84fr);gap:14px}
+@media(max-width:1080px){.grid{grid-template-columns:1fr}}
+#viewport{position:relative;height:470px;background:linear-gradient(160deg,#fcfdff,#e9edf8);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:5px 9px;font-size:12px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=range]{flex:1;min-width:150px;accent-color:var(--acc)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.stages{display:flex;gap:3px;margin:10px 0 4px}
+.stage{flex:1;text-align:center;font-size:9.5px;padding:5px 2px;background:#f0f2f9;border-radius:4px;color:var(--mut)}
+.stage.on{background:#e0e7ff;color:#3730a3;font-weight:700}
+.readouts{display:grid;grid-template-columns:repeat(2,1fr);gap:0 16px}
+.ro{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dotted var(--line);font-size:12px}
+.ro b{font-family:ui-monospace,Consolas,monospace;color:var(--acc2)}
+.note{font-size:12px;color:var(--mut);margin-top:6px}
+.src{font-size:12.5px}.src a{color:var(--acc2);word-break:break-all}
+svg{display:block;background:#fbfcff;border:1px solid var(--line);border-radius:7px;width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>{{仪器名}} · {{型号}} 真实结构 3D 拆解</h1>
+<p class="sub">no.{{no}} ｜ 第 {{章}} 章 ｜ 按 {{公开资料来源}} 逐台建模：{{N}} 个本机真实部件 · 唯一输入 <span class="mono">state(u)</span> 同源驱动零件位姿 / 传感器信号 / 校准曲线 / 仪表 / 核算卡。纯静态，不上传、不计分、不写成绩。</p>
+
+<div class="redline">
+ <b>三条不能越的线</b>：① 本页不是厂家剖面图、不是实物拆机照，3D 几何与传感器排布是<b>教学示意</b>；② 与本机测量原理、进样量、校准品、物理规格有关的数值来自<a href="#src">公开资料</a>，凡官方未给出的（E⁰、Ksv、k、ε 等）一律标<b>教学标称值，按手册填写</b>；③ 本页<b>不上传数据、不计分、不写成绩</b>，<b>不共用</b>任何仪器族模板。
+</div>
+
+<div class="grid">
+ <div>
+  <div class="card">
+   <h2>① 真实结构 3D 可拆解 · 拖动旋转 / 滚轮缩放 / 数字键 1–8 切视角</h2>
+   <div id="viewport"></div>
+   <button id="btnPlay">⏸ 暂停</button>
+   <button id="btnCut">✂ 剖切外壳</button>
+   <button id="btnExplode">⇱ 分解视图</button>
+   <span class="mono" id="uVal">u = 0.000</span>
+   <input type="range" id="uSlider" min="0" max="1000" value="0">
+   <button id="btnStepB">−0.02</button><button id="btnStepF">+0.02</button>
+   <div class="stages" id="stages"></div>
+   <p class="note">单一输入 <span class="mono">u∈[0,1]</span> 表示一次 {{样本/周期}}；所有零件位姿、传感器信号、校准曲线、仪表、核算卡都从同一个 <span class="mono">state(u)</span> 读取。</p>
+  </div>
+  <div class="card">
+   <h2>② 样本流路与原理链</h2>
+   <svg id="flowSvg" viewBox="0 0 760 210" height="210"></svg>
+   <p class="note" id="flowNote"></p>
+  </div>
+ </div>
+ <div>
+  <div class="card">
+   <h2>③ 实时读数（全部由 state(u) 计算）</h2>
+   <div class="readouts" id="readouts"></div>
+   <div class="calc" id="calc"></div>
+  </div>
+  <div class="card">
+   <h2>④ 讲解</h2>
+   <div class="lesson" id="lesson"></div>
+  </div>
+ </div>
+</div>
+
+<div class="card" id="src">
+ <h2>来源</h2>
+ <div class="src"><ol>{{来源清单：名称 + URL + 引用了哪个部件/数值}}</ol></div>
+</div>
+
+</div>
+
+<script>
+/* ==== 一台一建：部件 id 前缀唯一，不与任何已上线机型共用 ==== */
+var PARTS = [ /* {name, obj, home, explode, desc, param, chip} */ ];
+var PHASES = [ /* 相位名，数量 N */ ];
+
+/* 唯一状态源：所有动态元素从这里取，禁止独立动画轨 */
+function state(u) {
+  u = Math.max(0, Math.min(1, u));
+  var N = PHASES.length;
+  var p = u * N;
+  var phase = Math.min(N - 1, Math.floor(p));
+  var local = p - phase;
+  return {
+    u: u, phase: phase, local: local,
+    parts: {},                    /* 由 PARTS 的 home/work 插值生成 */
+    signal: 0,                    /* 由本页公式 sensorSignal(u) 计算 */
+    curve:  { x: 0, y: 0 },
+    meters: {},                   /* 由本页定量公式计算 */
+    chips:  []
+  };
+}
+
+/* 渲染层只读 state(u) */
+function render(u) {
+  var s = state(u);
+  document.getElementById('uVal').textContent = 'u = ' + u.toFixed(3);
+  /* TODO: 应用 s.parts 到 D3 场景；更新读数/相位高亮 */
+}
+
+/* 引擎：D3.create，不要重写三维引擎 */
+/* var engine = D3.create({ viewport: document.getElementById('viewport'), cfg: {...}, voiceDir: '...' }); */
+
+/* u 滑块 / 播放 / 单步：只改 u，不改各元素自身状态 */
+var u = 0;
+document.getElementById('uSlider').addEventListener('input', function(e){ u = +e.target.value/1000; render(u); });
+document.getElementById('btnStepF').addEventListener('click', function(){ u = Math.min(1, u+0.02); document.getElementById('uSlider').value = u*1000; render(u); });
+document.getElementById('btnStepB').addEventListener('click', function(){ u = Math.max(0, u-0.02); document.getElementById('uSlider').value = u*1000; render(u); });
+
+render(0);
+</script>
+</body>
+</html>
